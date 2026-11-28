@@ -1,4 +1,5 @@
 ﻿
+
 using backend.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,6 +15,7 @@ public class AppDbContext : DbContext
     public DbSet<Room> Rooms => Set<Room>();
 
     public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<RoomBlock> RoomBlocks { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -24,5 +26,13 @@ public class AppDbContext : DbContext
             .WithMany(r => r.Bookings)
             .HasForeignKey(b => b.RoomId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<RoomBlock>()
+     .HasOne(rb => rb.Room)
+     .WithMany(r => r.RoomBlocks)
+     .HasForeignKey(rb => rb.RoomId)
+     .OnDelete(DeleteBehavior.Cascade);
     }
+
+
 }

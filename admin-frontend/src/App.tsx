@@ -3,6 +3,8 @@ import LoginPage from "./pages/LoginPage";
 import { useState, useEffect } from "react";
 import { logout, getCurrentUser } from "./services/authService";
 import RoomManagementPage from "./pages/RoomManagementPage";
+import BookingManagementPage from "./pages/BookingManagementPage";
+import RoomBlockManagementPage from "./pages/RoomBlockManagementPage";
 
 function App() {
   const [user, setUser] = useState<User | null>(null);
@@ -48,7 +50,12 @@ function App() {
 
       {user.role === "Admin" && <RoomManagementPage />}
 
-      {user.role === "Manager" && <h2>Booking Management</h2>}
+      {user.role === "Manager" && (
+        <>
+          <BookingManagementPage />
+          <RoomBlockManagementPage />
+        </>
+      )}
       <button onClick={handleLogout}>Logout</button>
     </div>
   );

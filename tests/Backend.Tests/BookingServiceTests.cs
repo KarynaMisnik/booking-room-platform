@@ -543,7 +543,8 @@ public class BookingServiceTests
             .AsNoTracking()
             .SingleAsync();
 
-        Assert.Equal("Pending", savedBooking.Status);
+        Assert.Equal("Confirmed", savedBooking.Status);
+
         Assert.Equal(1, await db.Bookings.CountAsync());
     }
 
@@ -658,7 +659,8 @@ public class BookingServiceTests
 
         // Assert
         Assert.True(result.Id > 0);
-        Assert.Equal("Pending", result.Status);
+        Assert.Equal("Confirmed", result.Status);
+        Assert.Equal("Cancelled", booking.Status);
         Assert.Equal(2, await db.Bookings.CountAsync());
     }
 

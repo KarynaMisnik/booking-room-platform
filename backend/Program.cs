@@ -31,6 +31,8 @@ builder.Services.AddScoped<BookingService>();
 builder.Services.AddControllersWithViews();
 // automatically validates antiforgery tokens for requests that can modify application state.
 builder.Services.AddOpenApi();
+// manager blocks a room from reservation
+builder.Services.AddScoped<RoomBlockService>();
 
 builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme) // Registers the authentication mechanism

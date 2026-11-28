@@ -21,8 +21,43 @@ public class BookingService
     {
         return await _db.Rooms.AnyAsync(room => room.Id == roomId);
     }
+
+    public async Task<bool> HasOverlapAsync(
+    int roomId,
+    DateTime checkIn,
+    DateTime checkOut,
+    int? excludeBookingId = null)
+    {
+        return await _db.Bookings.AnyAsync(existing =>
+            existing.RoomId == roomId &&
+            existing.Status != "Cancelled" &&
+            existing.Id != excludeBookingId &&
+            checkIn < existing.CheckOut &&
+            checkOut > existing.CheckIn
+        );
+    }
+
+    public async Task<bool> HasRoomBlockOverlapAsync(
+    int roomId,
+    DateTime checkIn,
+    DateTime checkOut)
+    {
+        return await _db.RoomBlocks.AnyAsync(block =>
+            block.RoomId == roomId &&
+            checkIn < block.EndDate &&
+            checkOut > block.StartDate
+        );
+    }
+
+
     public async Task<BookingResponse> CreateBookingAsync(Booking booking)
     {
+        booking.CheckIn = DateTime.SpecifyKind(
+    booking.CheckIn.Date, DateTimeKind.Utc);
+
+        booking.CheckOut = DateTime.SpecifyKind(
+            booking.CheckOut.Date, DateTimeKind.Utc);
+
         if (string.IsNullOrWhiteSpace(booking.GuestName))
         {
             throw new ArgumentException("Guest name is required.");
@@ -37,12 +72,11 @@ public class BookingService
             throw new KeyNotFoundException("Room not found.");
         }
 
-        bool hasOverlap = await _db.Bookings.AnyAsync(existing =>
-            existing.RoomId == booking.RoomId &&
-            existing.Status != "Cancelled" &&
-            booking.CheckIn < existing.CheckOut &&
-            booking.CheckOut > existing.CheckIn
-        );
+        bool hasOverlap = await HasOverlapAsync(
+     booking.RoomId,
+     booking.CheckIn,
+     booking.CheckOut
+ );
 
         if (hasOverlap)
         {
@@ -50,10 +84,20 @@ public class BookingService
                 "This room is already booked for the selected dates.");
         }
 
+        if (await HasRoomBlockOverlapAsync(
+    booking.RoomId,
+    booking.CheckIn,
+    booking.CheckOut))
+        {
+            throw new InvalidOperationException(
+                "This room is unavailable for the selected dates.");
+        }
+
         string managementToken = GenerateManagementToken();
 
         booking.ManagementTokenHash = HashToken(managementToken);
 
+        booking.Status = "Confirmed";
         _db.Bookings.Add(booking);
         await _db.SaveChangesAsync();
 
@@ -110,4 +154,79 @@ public class BookingService
 
         await _db.SaveChangesAsync();
     }
+
+    public async Task UpdateBookingAsync(int id, UpdateBookingDto dto)
+    {
+        dto.CheckIn = DateTime.SpecifyKind(
+    dto.CheckIn.Date, DateTimeKind.Utc);
+
+        dto.CheckOut = DateTime.SpecifyKind(
+            dto.CheckOut.Date, DateTimeKind.Utc);
+
+        var booking = await _db.Bookings.FindAsync(id);
+
+        if (booking == null)
+            throw new KeyNotFoundException("Booking not found.");
+
+        if (booking.Status == "Cancelled")
+            throw new InvalidOperationException("Cancelled bookings cannot be edited.");
+
+        if (string.IsNullOrWhiteSpace(dto.GuestName))
+            throw new ArgumentException("Guest name is required.");
+
+        if (!_validator.AreDatesValid(dto.CheckIn, dto.CheckOut))
+            throw new ArgumentException("Check-out must be after check-in.");
+
+        if (!await RoomExistsAsync(dto.RoomId))
+            throw new KeyNotFoundException("Room not found.");
+
+        bool hasOverlap = await HasOverlapAsync(
+            dto.RoomId,
+            dto.CheckIn,
+            dto.CheckOut,
+            id
+        );
+
+        if (hasOverlap)
+            throw new InvalidOperationException(
+                "This room is already booked for the selected dates.");
+
+        if (await HasRoomBlockOverlapAsync(
+dto.RoomId,
+dto.CheckIn,
+dto.CheckOut))
+        {
+            throw new InvalidOperationException(
+                "This room is unavailable for the selected dates.");
+        }
+
+        booking.GuestName = dto.GuestName.Trim();
+        booking.RoomId = dto.RoomId;
+        booking.CheckIn = dto.CheckIn;
+        booking.CheckOut = dto.CheckOut;
+
+        await _db.SaveChangesAsync();
+
+
+    }
+
+    public async Task ChangeBookingStatusAsync(int id, string status)
+    {
+        if (status != "Pending" && status != "Confirmed")
+            throw new ArgumentException("Invalid booking status.");
+
+        var booking = await _db.Bookings.FindAsync(id);
+
+        if (booking == null)
+            throw new KeyNotFoundException("Booking not found.");
+
+        if (booking.Status == "Cancelled")
+            throw new InvalidOperationException(
+                "Cancelled bookings cannot be reactivated.");
+
+        booking.Status = status;
+
+        await _db.SaveChangesAsync();
+    }
+
 }
