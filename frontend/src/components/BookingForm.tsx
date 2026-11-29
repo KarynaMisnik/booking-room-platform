@@ -71,12 +71,7 @@ function BookingForm({
     } catch (error) {
       console.error("Booking request failed:", error);
       if (error instanceof ApiError) {
-        const messages: Record<number, string> = {
-          400: "The selected dates are invalid. Please choose a check-out date after check-in.",
-          404: "This room could not be found. Please refresh and choose another room.",
-          409: "This room is already booked for those dates. Please choose different dates or another room.",
-        };
-        setErrorMessage(messages[error.status] ?? error.message);
+        setErrorMessage(error.message);
       } else {
         setErrorMessage(
           "We could not reach the booking service. Please try again later.",

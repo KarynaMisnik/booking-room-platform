@@ -63,8 +63,18 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
     let message = responseText;
 
     try {
-      const body = JSON.parse(responseText) as { message?: string } | string;
-      message = typeof body === "string" ? body : body.message ?? responseText;
+      const body = JSON.parse(responseText) as {
+  message?: string;
+  errors?: Record<string, string[]>;
+} | string;
+
+if (typeof body === "string") {
+  message = body;
+} else if (body.errors) {
+  message = Object.values(body.errors).flat().join(" ");
+} else {
+  message = body.message ?? responseText;
+}
     } catch {
       // Keep the plain-text response when it is not JSON.
     }
