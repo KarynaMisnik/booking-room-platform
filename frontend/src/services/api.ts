@@ -134,3 +134,22 @@ export async function cancelBooking(
     body: JSON.stringify({ managementToken }),
   });
 }
+
+export async function getAvailableRooms(
+  checkIn: string,
+  checkOut: string
+): Promise<Room[]> {
+  const params = new URLSearchParams({
+    checkIn,
+    checkOut,
+  });
+
+  const rooms = await request<RoomApiResponse[]>(
+    `/rooms/available?${params.toString()}`
+  );
+
+  return rooms.map((room) => ({
+    ...room,
+    price: Number(room.price),
+  }));
+}

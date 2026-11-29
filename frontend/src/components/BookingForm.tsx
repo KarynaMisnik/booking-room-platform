@@ -4,6 +4,8 @@ import { ApiError, createBooking } from "../services/api";
 type BookingFormProps = {
   roomId: number;
   roomName: string;
+  initialCheckIn?: string;
+  initialCheckOut?: string;
 };
 
 type Confirmation = {
@@ -21,11 +23,16 @@ function formatDate(date: string) {
   );
 }
 
-function BookingForm({ roomId, roomName }: BookingFormProps) {
+function BookingForm({
+  roomId,
+  roomName,
+  initialCheckIn = "",
+  initialCheckOut = "",
+}: BookingFormProps) {
   const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
-  const [checkIn, setCheckIn] = useState("");
-  const [checkOut, setCheckOut] = useState("");
+  const [checkIn, setCheckIn] = useState(initialCheckIn);
+  const [checkOut, setCheckOut] = useState(initialCheckOut);
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
@@ -42,8 +49,8 @@ function BookingForm({ roomId, roomName }: BookingFormProps) {
       roomId,
       guestName,
       guestEmail,
-      checkIn: `${checkIn}T15:00:00Z`,
-      checkOut: `${checkOut}T11:00:00Z`,
+      checkIn: `${checkIn}T00:00:00Z`,
+      checkOut: `${checkOut}T00:00:00Z`,
     };
 
     try {
