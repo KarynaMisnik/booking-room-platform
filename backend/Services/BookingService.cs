@@ -229,6 +229,11 @@ dto.CheckOut))
         await _db.SaveChangesAsync();
     }
 
+    /* Validate the management token.
+       Hash the token.
+       Find the reservation associated with that hash.
+       Pass the booking ID and DTO to the existing UpdateBookingAsync() method.
+   */
     public async Task<BookingDetailsDto> GetBookingDetailsAsync(string token)
     {
         if (string.IsNullOrWhiteSpace(token))
@@ -273,10 +278,35 @@ dto.CheckOut))
         await UpdateBookingAsync(booking.Id, dto);
     }
 
-    /* Validate the management token.
-        Hash the token.
-        Find the reservation associated with that hash.
-        Pass the booking ID and DTO to the existing UpdateBookingAsync() method.
-    */
+
+
+    public async Task<List<Room>> GetAvailableRoomsAsync(
+    DateTime checkIn, DateTime checkOut)
+    {
+        checkIn = DateTime.SpecifyKind(checkIn.Date, DateTimeKind.Utc);
+        checkOut = DateTime.SpecifyKind(checkOut.Date, DateTimeKind.Utc);
+
+        if (!_validator.AreDatesValid(checkIn, checkOut))
+            throw new ArgumentException("Check-out must be after check-in.");
+
+        var rooms = await _db.Rooms.ToListAsync();
+        var availableRooms = new List<Room>();
+
+        foreach (var room in rooms)
+        {
+            bool hasBooking = await HasOverlapAsync(
+                room.Id, checkIn, checkOut);
+
+            bool hasBlock = await HasRoomBlockOverlapAsync(
+                room.Id, checkIn, checkOut);
+
+            if (!hasBooking && !hasBlock)
+            {
+                availableRooms.Add(room);
+            }
+        }
+
+        return availableRooms;
+    }
 
 }
