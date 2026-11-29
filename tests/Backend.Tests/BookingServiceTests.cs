@@ -1,4 +1,5 @@
 using backend.Data;
+using backend.DTOs;
 using backend.Models;
 using backend.Services;
 using Microsoft.Data.Sqlite;
@@ -724,5 +725,963 @@ public class BookingServiceTests
             savedBooking.ManagementTokenHash);
     }
 
+    // Test for manager dashboard
+    // Test a successful booking update
 
+    [Fact]
+    public async Task UpdateBookingAsync_UpdatesBookingDetails()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.AddRange(
+            new Room { Id = 1, Name = "Standard", Price = 80, Capacity = 2 },
+            new Room { Id = 2, Name = "Deluxe", Price = 150, Capacity = 4 }
+        );
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.Add(new Booking
+        {
+            Id = 1,
+            RoomId = 1,
+            GuestName = "Original Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Status = "Confirmed"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var dto = new UpdateBookingDto
+        {
+            GuestName = "Updated Guest",
+            RoomId = 2,
+            CheckIn = today.AddDays(5),
+            CheckOut = today.AddDays(8)
+        };
+
+        // Act
+        await service.UpdateBookingAsync(1, dto);
+
+        // Assert
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal("Updated Guest", booking.GuestName);
+        Assert.Equal(2, booking.RoomId);
+        Assert.Equal(today.AddDays(5), booking.CheckIn);
+        Assert.Equal(today.AddDays(8), booking.CheckOut);
+
+        Assert.Equal("guest@example.com", booking.GuestEmail);
+        Assert.Equal("Confirmed", booking.Status);
+    }
+
+    // Reject booking updates with invalid dates
+    [Fact]
+    public async Task UpdateBookingAsync_InvalidDates_ThrowsArgumentException()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.Add(new Booking
+        {
+            Id = 1,
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Status = "Confirmed"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var dto = new UpdateBookingDto
+        {
+            GuestName = "Test Guest",
+            RoomId = 1,
+            CheckIn = today.AddDays(8),
+            CheckOut = today.AddDays(5)
+        };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => service.UpdateBookingAsync(1, dto));
+
+        Assert.Equal("Check-out must be after check-in.", exception.Message);
+
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal(today.AddDays(1), booking.CheckIn);
+        Assert.Equal(today.AddDays(3), booking.CheckOut);
+    }
+
+    // Reject overlapping reservations during booking editing
+    [Fact]
+    public async Task UpdateBookingAsync_OverlappingBooking_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.AddRange(
+            new Booking
+            {
+                Id = 1,
+                RoomId = 1,
+                GuestName = "First Guest",
+                GuestEmail = "first@example.com",
+                CheckIn = today.AddDays(1),
+                CheckOut = today.AddDays(3),
+                Status = "Confirmed"
+            },
+            new Booking
+            {
+                Id = 2,
+                RoomId = 1,
+                GuestName = "Second Guest",
+                GuestEmail = "second@example.com",
+                CheckIn = today.AddDays(5),
+                CheckOut = today.AddDays(8),
+                Status = "Confirmed"
+            }
+        );
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var dto = new UpdateBookingDto
+        {
+            GuestName = "First Guest",
+            RoomId = 1,
+            CheckIn = today.AddDays(6),
+            CheckOut = today.AddDays(9)
+        };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateBookingAsync(1, dto));
+
+        Assert.Equal(
+            "This room is already booked for the selected dates.",
+            exception.Message);
+
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal(today.AddDays(1), booking.CheckIn);
+        Assert.Equal(today.AddDays(3), booking.CheckOut);
+    }
+
+    // Allow a booking to be edited without conflicting with itself
+    [Fact]
+    public async Task UpdateBookingAsync_SameDates_DoesNotConflictWithItself()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.Add(new Booking
+        {
+            Id = 1,
+            RoomId = 1,
+            GuestName = "Original Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Status = "Confirmed"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var dto = new UpdateBookingDto
+        {
+            GuestName = "Corrected Guest",
+            RoomId = 1,
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3)
+        };
+
+        // Act
+        await service.UpdateBookingAsync(1, dto);
+
+        // Assert
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal("Corrected Guest", booking.GuestName);
+        Assert.Equal(today.AddDays(1), booking.CheckIn);
+        Assert.Equal(today.AddDays(3), booking.CheckOut);
+    }
+
+    // Prevent editing cancelled bookings
+    [Fact]
+    public async Task UpdateBookingAsync_CancelledBooking_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.Add(new Booking
+        {
+            Id = 1,
+            RoomId = 1,
+            GuestName = "Original Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Status = "Cancelled"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var dto = new UpdateBookingDto
+        {
+            GuestName = "Updated Guest",
+            RoomId = 1,
+            CheckIn = today.AddDays(5),
+            CheckOut = today.AddDays(8)
+        };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateBookingAsync(1, dto));
+
+        Assert.Equal(
+            "Cancelled bookings cannot be edited.",
+            exception.Message);
+
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal("Original Guest", booking.GuestName);
+        Assert.Equal("Cancelled", booking.Status);
+        Assert.Equal(today.AddDays(1), booking.CheckIn);
+        Assert.Equal(today.AddDays(3), booking.CheckOut);
+    }
+
+    // Test changing booking status
+    [Theory]
+    [InlineData("Pending", "Confirmed")]
+    [InlineData("Confirmed", "Pending")]
+    public async Task ChangeBookingStatusAsync_ValidStatus_UpdatesStatus(
+    string originalStatus, string newStatus)
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.Add(new Booking
+        {
+            Id = 1,
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Status = originalStatus
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        // Act
+        await service.ChangeBookingStatusAsync(1, newStatus);
+
+        // Assert
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal(newStatus, booking.Status);
+    }
+    // Reject invalid booking statuses
+    [Theory]
+    [InlineData("Unknown")]
+    [InlineData("Cancelled")]
+    [InlineData("")]
+    public async Task ChangeBookingStatusAsync_InvalidStatus_ThrowsArgumentException(
+    string newStatus)
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.Add(new Booking
+        {
+            Id = 1,
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Status = "Confirmed"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => service.ChangeBookingStatusAsync(1, newStatus));
+
+        Assert.Equal("Invalid booking status.", exception.Message);
+
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal("Confirmed", booking.Status);
+    }
+    // Prevent reactivation of cancelled bookings
+    [Theory]
+    [InlineData("Pending")]
+    [InlineData("Confirmed")]
+    public async Task ChangeBookingStatusAsync_CancelledBooking_ThrowsInvalidOperationException(
+    string newStatus)
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.Add(new Booking
+        {
+            Id = 1,
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Status = "Cancelled"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.ChangeBookingStatusAsync(1, newStatus));
+
+        Assert.Equal(
+            "Cancelled bookings cannot be reactivated.",
+            exception.Message);
+
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal("Cancelled", booking.Status);
+    }
+
+    // Prevent booking a room during maintenance
+    [Fact]
+    public async Task CreateBookingAsync_BlockedRoom_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.RoomBlocks.Add(new RoomBlock
+        {
+            RoomId = 1,
+            StartDate = today.AddDays(5),
+            EndDate = today.AddDays(8),
+            Reason = "Maintenance"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var booking = new Booking
+        {
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(6),
+            CheckOut = today.AddDays(10)
+        };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.CreateBookingAsync(booking));
+
+        Assert.Equal(
+            "This room is unavailable for the selected dates.",
+            exception.Message);
+
+        Assert.Empty(await db.Bookings.ToListAsync());
+    }
+
+    // Prevent moving a booking into a maintenance period
+    [Fact]
+    public async Task UpdateBookingAsync_BlockedRoom_ThrowsInvalidOperationException()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.Bookings.Add(new Booking
+        {
+            Id = 1,
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3),
+            Status = "Confirmed"
+        });
+
+        db.RoomBlocks.Add(new RoomBlock
+        {
+            RoomId = 1,
+            StartDate = today.AddDays(5),
+            EndDate = today.AddDays(8),
+            Reason = "Maintenance"
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var dto = new UpdateBookingDto
+        {
+            GuestName = "Test Guest",
+            RoomId = 1,
+            CheckIn = today.AddDays(6),
+            CheckOut = today.AddDays(10)
+        };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.UpdateBookingAsync(1, dto));
+
+        Assert.Equal(
+            "This room is unavailable for the selected dates.",
+            exception.Message);
+
+        var booking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == 1);
+
+        Assert.Equal(today.AddDays(1), booking.CheckIn);
+        Assert.Equal(today.AddDays(3), booking.CheckOut);
+    }
+
+    // Verify that removing a maintenance block restores availability
+    [Fact]
+    public async Task CreateBookingAsync_RemovedRoomBlock_AllowsBooking()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        var today = DateTime.UtcNow.Date;
+
+        db.RoomBlocks.Add(new RoomBlock
+        {
+            Id = 1,
+            RoomId = 1,
+            StartDate = today.AddDays(5),
+            EndDate = today.AddDays(8),
+            Reason = "Maintenance"
+        });
+
+        await db.SaveChangesAsync();
+
+        var validator = new BookingValidator();
+        var service = new BookingService(db, validator);
+        var roomBlockService = new RoomBlockService(
+            db, service, validator);
+
+        var booking = new Booking
+        {
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(5),
+            CheckOut = today.AddDays(8)
+        };
+
+        // Verify that booking is initially rejected
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => service.CreateBookingAsync(booking));
+
+        // Act
+        await roomBlockService.DeleteRoomBlockAsync(1);
+        await service.CreateBookingAsync(booking);
+
+        // Assert
+        Assert.Empty(await db.RoomBlocks.ToListAsync());
+
+        var savedBooking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync();
+
+        Assert.Equal(1, savedBooking.RoomId);
+        Assert.Equal("Confirmed", savedBooking.Status);
+        Assert.Equal(today.AddDays(5), savedBooking.CheckIn);
+        Assert.Equal(today.AddDays(8), savedBooking.CheckOut);
+    }
+
+    // Retrieve a booking using a valid management token
+    // Create a reservation.
+    // Receive the original management token.
+    // Retrieve the reservation using that token.
+    // Verify that the returned details are correct.
+
+    [Fact]
+    public async Task GetBookingDetailsAsync_ValidToken_ReturnsBookingDetails()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var today = DateTime.UtcNow.Date;
+
+        var booking = new Booking
+        {
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3)
+        };
+
+        var created = await service.CreateBookingAsync(booking);
+
+        // Act
+        var details = await service.GetBookingDetailsAsync(
+            created.ManagementToken);
+
+        // Assert
+        Assert.Equal(booking.Id, details.Id);
+        Assert.Equal(1, details.RoomId);
+        Assert.Equal("Standard Room", details.RoomName);
+        Assert.Equal("Test Guest", details.GuestName);
+        Assert.Equal("guest@example.com", details.GuestEmail);
+        Assert.Equal(today.AddDays(1), details.CheckIn);
+        Assert.Equal(today.AddDays(3), details.CheckOut);
+        Assert.Equal("Confirmed", details.Status);
+    }
+
+    // Reject retrieval with an invalid management token
+    [Fact]
+    public async Task GetBookingDetailsAsync_InvalidToken_ThrowsKeyNotFoundException()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var today = DateTime.UtcNow.Date;
+
+        var booking = new Booking
+        {
+            RoomId = 1,
+            GuestName = "Test Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3)
+        };
+
+        await service.CreateBookingAsync(booking);
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => service.GetBookingDetailsAsync("invalid-token"));
+
+        Assert.Equal("Booking not found.", exception.Message);
+    }
+
+    // Reject empty management tokens
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task GetBookingDetailsAsync_EmptyToken_ThrowsArgumentException(
+    string token)
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<ArgumentException>(
+            () => service.GetBookingDetailsAsync(token));
+
+        Assert.Equal("Management token is required.", exception.Message);
+    }
+
+    // Update a booking using a valid
+    [Fact]
+    public async Task UpdateGuestBookingAsync_ValidToken_UpdatesBooking()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var today = DateTime.UtcNow.Date;
+
+        var booking = new Booking
+        {
+            RoomId = 1,
+            GuestName = "Original Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3)
+        };
+
+        var created = await service.CreateBookingAsync(booking);
+        var originalTokenHash = booking.ManagementTokenHash;
+
+        var dto = new GuestUpdateBookingDto
+        {
+            ManagementToken = created.ManagementToken,
+            GuestName = "Updated Guest",
+            RoomId = 1,
+            CheckIn = today.AddDays(5),
+            CheckOut = today.AddDays(8)
+        };
+
+        // Act
+        await service.UpdateGuestBookingAsync(dto);
+
+        // Assert
+        var updated = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == booking.Id);
+
+        Assert.Equal("Updated Guest", updated.GuestName);
+        Assert.Equal(today.AddDays(5), updated.CheckIn);
+        Assert.Equal(today.AddDays(8), updated.CheckOut);
+        Assert.Equal("guest@example.com", updated.GuestEmail);
+        Assert.Equal("Confirmed", updated.Status);
+        Assert.Equal(originalTokenHash, updated.ManagementTokenHash);
+    }
+
+    // Prevent booking updates with an invalid management token
+    [Fact]
+    public async Task UpdateGuestBookingAsync_InvalidToken_DoesNotUpdateBooking()
+    {
+        // Arrange
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        await using var db = new AppDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        db.Rooms.Add(new Room
+        {
+            Id = 1,
+            Name = "Standard Room",
+            Price = 80,
+            Capacity = 2
+        });
+
+        await db.SaveChangesAsync();
+
+        var service = new BookingService(db, new BookingValidator());
+
+        var today = DateTime.UtcNow.Date;
+
+        var booking = new Booking
+        {
+            RoomId = 1,
+            GuestName = "Original Guest",
+            GuestEmail = "guest@example.com",
+            CheckIn = today.AddDays(1),
+            CheckOut = today.AddDays(3)
+        };
+
+        await service.CreateBookingAsync(booking);
+
+        var dto = new GuestUpdateBookingDto
+        {
+            ManagementToken = "invalid-token",
+            GuestName = "Updated Guest",
+            RoomId = 1,
+            CheckIn = today.AddDays(5),
+            CheckOut = today.AddDays(8)
+        };
+
+        // Act & Assert
+        var exception = await Assert.ThrowsAsync<KeyNotFoundException>(
+            () => service.UpdateGuestBookingAsync(dto));
+
+        Assert.Equal("Booking not found.", exception.Message);
+
+        var savedBooking = await db.Bookings
+            .AsNoTracking()
+            .SingleAsync(b => b.Id == booking.Id);
+
+        Assert.Equal("Original Guest", savedBooking.GuestName);
+        Assert.Equal(today.AddDays(1), savedBooking.CheckIn);
+        Assert.Equal(today.AddDays(3), savedBooking.CheckOut);
+    }
 }
