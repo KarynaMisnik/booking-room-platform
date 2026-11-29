@@ -27,6 +27,14 @@ services:
     depends_on:
       - backend
 
+  admin-frontend:
+    build:
+      context: ./admin-frontend ## Directory containing the staff application and Dockerfile
+    ports:
+      - "8081:80" ## Maps host port 8081 to NGINX port 80
+    depends_on:
+      - backend ## Starts the backend before the staff frontend
+
   db:
     image: postgres:18
     environment:

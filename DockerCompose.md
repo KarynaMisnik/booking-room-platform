@@ -37,7 +37,7 @@ backend:
 
 The backend also receives a database connection string through environment variables.
 
-### Frontend
+### Guest Frontend
 
 ```yaml
 frontend:
@@ -52,6 +52,26 @@ frontend:
 The frontend is built using its Dockerfile and served through NGINX.
 
 We access it through port 8080 on our computer.
+
+### Staff Frontend
+
+```yaml
+admin-frontend:
+  build:
+    context: ./admin-frontend
+  ports:
+    - "8081:80"
+  depends_on:
+    - backend
+```
+
+**Explain:**
+
+- `build` tells Docker where to find the staff frontend Dockerfile.
+- `ports` maps port 8081 on our computer to port 80 inside the container.
+- `depends_on` starts the backend before the staff frontend.
+
+The staff frontend provides Admin and Manager dashboards and communicates with the same backend as the guest frontend.
 
 ### Database
 
@@ -121,19 +141,22 @@ docker compose ps
 
 **What it checks:**
 
-Displays the status of all services.
+**What it checks:**
+
+Displays the status of all four services.
 
 **Expected result:**
 
-| Service  | Status            | Port            |
-| -------- | ----------------- | --------------- |
-| Backend  | Running           | 5000            |
-| Frontend | Running           | 8080            |
-| Database | Running (healthy) | 5432 (internal) |
+| Service        | Status            | Port            |
+| -------------- | ----------------- | --------------- |
+| Backend        | Running           | 5000            |
+| Guest Frontend | Running           | 8080            |
+| Staff Frontend | Running           | 8081            |
+| Database       | Running (healthy) | 5432 (internal) |
 
 **Explain:**
 
-All three containers are running.
+All four containers are running.
 
 PostgreSQL reports a healthy status, meaning its health check succeeds.
 
@@ -178,7 +201,7 @@ This verifies that the backend and database can communicate.
 
 ---
 
-## 6. Test the Frontend
+## 6. Test the Guest Frontend
 
 Open:
 
@@ -200,7 +223,38 @@ This demonstrates that the application works through its user interface.
 
 ---
 
-## 7. Verify PostgreSQL
+## 7. Test the Staff Frontend
+
+Open `http://localhost:8081` in your browser.
+
+The staff frontend provides two roles: Admin and Manager. Use the corresponding credentials configured in the `.env` file.
+
+**Admin functionality:**
+
+- Create, view, update and delete rooms.
+- Manage room prices and capacity.
+
+**Manager functionality:**
+
+- View, edit and cancel reservations.
+- Change reservation status.
+- Block rooms for maintenance and remove existing blocks.
+
+Both frontends communicate with the same backend through the Docker Compose network and share the same PostgreSQL database through the backend.
+
+To check the staff frontend container logs:
+
+```bash
+docker compose logs admin-frontend
+```
+
+To rebuild only the staff frontend after source code changes:
+
+```bash
+docker compose up -d --build admin-frontend
+```
+
+## 8. Verify PostgreSQL
 
 ```bash
 docker compose exec db psql -U hoteluser -d hotelbooking -c 'SELECT * FROM "Rooms";'
@@ -226,7 +280,7 @@ The frontend displays information that originates from this database and is retr
 
 ---
 
-## 8. Demonstrate Data Persistence (Optional)
+## 9. Demonstrate Data Persistence (Optional)
 
 Create a new booking (please, no more 'test' input), show newly created booking
 <code> docker compose exec db psql -U hoteluser -d hotelbooking -c 'SELECT \* FROM "Bookings";'</code>
@@ -263,7 +317,7 @@ The data is not lost when the database container is removed and recreated.
 
 ---
 
-## 9. Conclusion
+## 10. Conclusion
 
 We successfully demonstrated how Docker Compose manages our three-container application.
 
