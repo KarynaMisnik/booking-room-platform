@@ -58,13 +58,38 @@ public class BookingService
         booking.CheckOut = DateTime.SpecifyKind(
             booking.CheckOut.Date, DateTimeKind.Utc);
 
-        if (string.IsNullOrWhiteSpace(booking.GuestName))
+        if (!_validator.IsGuestNameValid(booking.GuestName))
         {
-            throw new ArgumentException("Guest name is required.");
+            throw new ArgumentException("Guest name is required and cannot exceed 100 characters.");
+        }
+
+        if (!_validator.IsGuestEmailValid(booking.GuestEmail))
+        {
+            throw new ArgumentException("A valid guest email is required.");
         }
         if (!_validator.AreDatesValid(booking.CheckIn, booking.CheckOut))
         {
             throw new ArgumentException("Check-out must be after check-in.");
+        }
+
+        if (!_validator.IsCheckInValid(booking.CheckIn))
+        {
+            throw new ArgumentException("Check-in cannot be in the past.");
+        }
+
+        if (!_validator.IsDurationValid(booking.CheckIn, booking.CheckOut))
+        {
+            throw new ArgumentException("Booking cannot exceed 30 nights.");
+        }
+
+        if (!_validator.IsCheckInValid(booking.CheckIn))
+        {
+            throw new ArgumentException("Check-in cannot be in the past.");
+        }
+
+        if (!_validator.IsDurationValid(booking.CheckIn, booking.CheckOut))
+        {
+            throw new ArgumentException("Booking cannot exceed 30 nights.");
         }
 
         if (!await RoomExistsAsync(booking.RoomId))
@@ -171,11 +196,33 @@ public class BookingService
         if (booking.Status == "Cancelled")
             throw new InvalidOperationException("Cancelled bookings cannot be edited.");
 
-        if (string.IsNullOrWhiteSpace(dto.GuestName))
-            throw new ArgumentException("Guest name is required.");
+        if (!_validator.IsGuestNameValid(dto.GuestName))
+        {
+            throw new ArgumentException("Guest name is required and cannot exceed 100 characters.");
+        }
 
         if (!_validator.AreDatesValid(dto.CheckIn, dto.CheckOut))
             throw new ArgumentException("Check-out must be after check-in.");
+        if (dto.CheckIn.Date != booking.CheckIn.Date &&
+    !_validator.IsCheckInValid(dto.CheckIn))
+        {
+            throw new ArgumentException("Check-in cannot be changed to a past date.");
+        }
+
+        if (!_validator.IsDurationValid(dto.CheckIn, dto.CheckOut))
+        {
+            throw new ArgumentException("Booking cannot exceed 30 nights.");
+        }
+
+        if (!_validator.IsCheckInValid(booking.CheckIn))
+        {
+            throw new ArgumentException("Check-in cannot be in the past.");
+        }
+
+        if (!_validator.IsDurationValid(booking.CheckIn, booking.CheckOut))
+        {
+            throw new ArgumentException("Booking cannot exceed 30 nights.");
+        }
 
         if (!await RoomExistsAsync(dto.RoomId))
             throw new KeyNotFoundException("Room not found.");
@@ -288,6 +335,16 @@ dto.CheckOut))
 
         if (!_validator.AreDatesValid(checkIn, checkOut))
             throw new ArgumentException("Check-out must be after check-in.");
+
+        if (!_validator.IsCheckInValid(checkIn))
+        {
+            throw new ArgumentException("Check-in cannot be in the past.");
+        }
+
+        if (!_validator.IsDurationValid(checkIn, checkOut))
+        {
+            throw new ArgumentException("Booking cannot exceed 30 nights.");
+        }
 
         var rooms = await _db.Rooms.ToListAsync();
         var availableRooms = new List<Room>();

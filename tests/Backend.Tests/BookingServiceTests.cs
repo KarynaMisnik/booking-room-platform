@@ -436,7 +436,9 @@ public class BookingServiceTests
         var exception = await Assert.ThrowsAsync<ArgumentException>(
             () => service.CreateBookingAsync(booking));
 
-        Assert.Equal("Guest name is required.", exception.Message);
+        Assert.Equal(
+    "Guest name is required and cannot exceed 100 characters.",
+    exception.Message);
         Assert.Empty(await db.Bookings.ToListAsync());
     }
 
