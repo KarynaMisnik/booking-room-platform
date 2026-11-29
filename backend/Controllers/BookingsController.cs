@@ -71,4 +71,49 @@ public class BookingsController : ControllerBase
             return Conflict(new { message = ex.Message });
         }
     }
+
+    [HttpPost("details")]
+    public async Task<ActionResult<BookingDetailsDto>> GetBookingDetails(
+    CancelBookingRequest request)
+    {
+        try
+        {
+            var booking = await _service.GetBookingDetailsAsync(
+                request.ManagementToken);
+
+            return Ok(booking);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+    }
+
+    [HttpPut("update")]
+    public async Task<IActionResult> UpdateGuestBooking(
+    GuestUpdateBookingDto request)
+    {
+        try
+        {
+            await _service.UpdateGuestBookingAsync(request);
+
+            return NoContent();
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(ex.Message);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
+    }
 }

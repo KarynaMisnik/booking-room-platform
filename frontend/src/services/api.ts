@@ -1,3 +1,8 @@
+import type {
+  BookingDetails,
+  GuestUpdateBookingDto,
+} from "../types/booking";
+
 export type Room = {
   id: number;
   name: string;
@@ -97,5 +102,35 @@ export async function createBooking(
   return request<BookingResponse>("/bookings", {
     method: "POST",
     body: JSON.stringify(booking),
+  });
+}
+
+// Retrieve booking details
+export async function getBookingDetails(
+  managementToken: string,
+): Promise<BookingDetails> {
+  return request<BookingDetails>("/bookings/details", {
+    method: "POST",
+    body: JSON.stringify({ managementToken }),
+  });
+}
+
+// Update booking
+export async function updateBooking(
+  booking: GuestUpdateBookingDto,
+): Promise<void> {
+  return request<void>("/bookings/update", {
+    method: "PUT",
+    body: JSON.stringify(booking),
+  });
+}
+
+// Cancel booking
+export async function cancelBooking(
+  managementToken: string,
+): Promise<{ message: string }> {
+  return request<{ message: string }>("/bookings/cancel", {
+    method: "POST",
+    body: JSON.stringify({ managementToken }),
   });
 }

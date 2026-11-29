@@ -229,4 +229,54 @@ dto.CheckOut))
         await _db.SaveChangesAsync();
     }
 
+    public async Task<BookingDetailsDto> GetBookingDetailsAsync(string token)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+            throw new ArgumentException("Management token is required.");
+
+        var tokenHash = HashToken(token); // converts the received token into a hash for comparison with the database
+
+        var booking = await _db.Bookings
+            .Include(b => b.Room) // loads the related room so we can retrieve its name
+            .AsNoTracking() // tells EF Core that we are only reading data, not modifying it
+            .SingleOrDefaultAsync(b => b.ManagementTokenHash == tokenHash); // retrieves the matching reservation or returns null
+
+        if (booking == null)
+            throw new KeyNotFoundException("Booking not found.");
+
+        return new BookingDetailsDto
+        {
+            Id = booking.Id,
+            RoomId = booking.RoomId,
+            RoomName = booking.Room.Name,
+            GuestName = booking.GuestName,
+            GuestEmail = booking.GuestEmail,
+            CheckIn = booking.CheckIn,
+            CheckOut = booking.CheckOut,
+            Status = booking.Status
+        };
+    }
+
+    public async Task UpdateGuestBookingAsync(GuestUpdateBookingDto dto)
+    {
+        if (string.IsNullOrWhiteSpace(dto.ManagementToken))
+            throw new ArgumentException("Management token is required.");
+
+        var tokenHash = HashToken(dto.ManagementToken);
+
+        var booking = await _db.Bookings
+            .SingleOrDefaultAsync(b => b.ManagementTokenHash == tokenHash);
+
+        if (booking == null)
+            throw new KeyNotFoundException("Booking not found.");
+
+        await UpdateBookingAsync(booking.Id, dto);
+    }
+
+    /* Validate the management token.
+        Hash the token.
+        Find the reservation associated with that hash.
+        Pass the booking ID and DTO to the existing UpdateBookingAsync() method.
+    */
+
 }
