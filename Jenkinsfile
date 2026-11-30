@@ -80,5 +80,16 @@ stage('Build Admin Frontend') {
         '''
     }
 }
+stage('Build Docker Images') {
+    steps {
+        sh '''
+            docker build -t hotel-backend:jenkins-${BUILD_NUMBER} ./backend
+
+            docker build -t hotel-frontend:jenkins-${BUILD_NUMBER} ./frontend
+
+            docker build -t hotel-admin-frontend:jenkins-${BUILD_NUMBER} ./admin-frontend
+        '''
+    }
+}
     }
 }
