@@ -79,24 +79,24 @@ export default function RoomManagementPage() {
   }
 
   return (
-    <div>
+    <section className="dashboard-section">
       <h2>Room Management</h2>
 
-      {error && <p>{error}</p>}
+      {error && <p className="error-message" role="alert">{error}</p>}
 
       <h3>{selectedRoom ? "Edit Room" : "Add New Room"}</h3>
 
-      <RoomForm
+      <div className="form-card"><RoomForm
         key={selectedRoom?.id ?? "create"}
         initialValues={selectedRoom ?? undefined}
         onSubmit={selectedRoom ? handleUpdateRoom : handleCreateRoom}
-      />
+      /></div>
 
       {selectedRoom && (
         <button onClick={() => setSelectedRoom(null)}>Cancel</button>
       )}
 
-      <table>
+      <div className="table-card table-scroll"><table>
         <thead>
           <tr>
             <th>ID</th>
@@ -123,7 +123,7 @@ export default function RoomManagementPage() {
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </table></div>
+    </section>
   );
 }

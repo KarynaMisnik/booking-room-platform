@@ -54,16 +54,16 @@ export default function RoomBlockManagementPage() {
   }
 
   return (
-    <div>
+    <section className="dashboard-section">
       <h2>Room Block Management</h2>
 
-      {error && <p>{error}</p>}
+      {error && <p className="error-message" role="alert">{error}</p>}
 
-      <RoomBlockForm rooms={rooms} onSubmit={handleCreateBlock} />
+      <div className="form-card"><RoomBlockForm rooms={rooms} onSubmit={handleCreateBlock} /></div>
 
       <h3>Existing Room Blocks</h3>
 
-      <table>
+      <div className="table-card table-scroll"><table>
         <thead>
           <tr>
             <th>ID</th>
@@ -91,7 +91,7 @@ export default function RoomBlockManagementPage() {
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </table></div>
+    </section>
   );
 }

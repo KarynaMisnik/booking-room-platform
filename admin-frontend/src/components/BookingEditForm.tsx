@@ -32,7 +32,7 @@ export default function BookingEditForm({
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form className="form-grid" onSubmit={handleSubmit}>
       <label>
         Guest name
         <input
