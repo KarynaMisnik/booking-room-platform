@@ -91,5 +91,32 @@ stage('Build Docker Images') {
         '''
     }
 }
+stage('Publish Docker Images') {
+    steps {
+        withCredentials([usernamePassword(
+            credentialsId: 'dockerhub-credentials',
+            usernameVariable: 'DOCKERHUB_USER',
+            passwordVariable: 'DOCKERHUB_TOKEN'
+        )]) {
+            sh '''
+                set +x
+
+                export DOCKER_CONFIG="$(mktemp -d)"
+                trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                echo "$DOCKERHUB_TOKEN" | docker login \
+                    -u "$DOCKERHUB_USER" --password-stdin
+
+                for IMAGE in hotel-backend hotel-frontend hotel-admin-frontend
+                do
+                    docker tag "$IMAGE:jenkins-${BUILD_NUMBER}" \
+                        "$DOCKERHUB_USER/$IMAGE:jenkins-${BUILD_NUMBER}"
+
+                    docker push "$DOCKERHUB_USER/$IMAGE:jenkins-${BUILD_NUMBER}"
+                done
+            '''
+        }
+    }
+}
     }
 }
