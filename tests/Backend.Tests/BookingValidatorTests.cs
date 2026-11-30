@@ -120,4 +120,9 @@ public class BookingValidatorTests
 
         Assert.Equal(expected, result);
     }
+    [Fact]
+    public void JenkinsFailureDemo()
+    {
+        Assert.True(false);
+    }
 }
