@@ -32,7 +32,7 @@ export default function BookingEditForm({
   }
 
   return (
-    <form className="form-grid" onSubmit={handleSubmit}>
+    <form className="form-grid booking-edit-form" onSubmit={handleSubmit}>
       <label>
         Guest name
         <input
@@ -83,8 +83,8 @@ export default function BookingEditForm({
         />
       </label>
 
-      <button type="submit">Save</button>
-      <button type="button" onClick={onCancel}>
+      <button className="button button-primary" type="submit">Save changes</button>
+      <button className="button button-secondary" type="button" onClick={onCancel}>
         Cancel
       </button>
     </form>

@@ -25,7 +25,7 @@ export default function RoomBlockForm({ rooms, onSubmit }: Props) {
   }
 
   return (
-    <form className="form-grid" onSubmit={handleSubmit}>
+    <form className="form-grid room-block-form" onSubmit={handleSubmit}>
       <label>
         Room
         <select
@@ -73,7 +73,7 @@ export default function RoomBlockForm({ rooms, onSubmit }: Props) {
         />
       </label>
 
-      <button type="submit">Block room</button>
+      <button className="button button-primary" type="submit">Block room</button>
     </form>
   );
 }
