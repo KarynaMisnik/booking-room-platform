@@ -49,5 +49,21 @@ stage('Test Backend') {
         '''
     }
 }
+
+stage('Build Guest Frontend') {
+    steps {
+        sh '''
+            HOST_WORKSPACE="$(docker volume inspect jenkins_home --format '{{.Mountpoint}}')/${WORKSPACE#/var/jenkins_home/}"
+
+            docker run --rm \
+                --user "$(id -u):$(id -g)" \
+                -e HOME=/tmp \
+                -v "$HOST_WORKSPACE:/app" \
+                -w /app/frontend \
+                node:24-alpine \
+                sh -c 'npm ci && npm run build'
+        '''
+    }
+}
     }
 }
