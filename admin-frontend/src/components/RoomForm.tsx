@@ -25,7 +25,7 @@ export default function RoomForm({ onSubmit, initialValues }: RoomFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit}>
+    <form className="form-grid" onSubmit={handleSubmit}>
       <input
         type="text"
         placeholder="Room name"

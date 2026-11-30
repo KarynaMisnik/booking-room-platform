@@ -98,10 +98,10 @@ export default function BookingManagementPage() {
   }
 
   return (
-    <div>
+    <section className="dashboard-section">
       <h2>Booking Management</h2>
 
-      {error && <p>{error}</p>}
+      {error && <p className="error-message" role="alert">{error}</p>}
 
       {selectedBooking && (
         <BookingEditForm
@@ -113,7 +113,7 @@ export default function BookingManagementPage() {
         />
       )}
 
-      <table>
+      <div className="table-card table-scroll"><table>
         <thead>
           <tr>
             <th>ID</th>
@@ -171,7 +171,7 @@ export default function BookingManagementPage() {
             </tr>
           ))}
         </tbody>
-      </table>
-    </div>
+      </table></div>
+    </section>
   );
 }
