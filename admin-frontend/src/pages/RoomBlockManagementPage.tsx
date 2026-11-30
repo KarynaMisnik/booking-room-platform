@@ -54,14 +54,17 @@ export default function RoomBlockManagementPage() {
   }
 
   return (
-    <section className="dashboard-section">
-      <h2>Room Block Management</h2>
+    <section className="dashboard-section manager-section">
+      <div className="section-heading">
+        <div><p className="eyebrow">Availability</p><h2>Room blocks</h2><p className="muted-copy">Temporarily remove rooms from sale for maintenance or private events.</p></div>
+        <span className="count-badge">{blocks.length} active</span>
+      </div>
 
       {error && <p className="error-message" role="alert">{error}</p>}
 
-      <div className="form-card"><RoomBlockForm rooms={rooms} onSubmit={handleCreateBlock} /></div>
+      <div className="manager-form-card"><div className="form-heading"><div><p className="eyebrow">Availability controls</p><h3>Block a room</h3></div><span className="form-hint">Dates are inclusive</span></div><RoomBlockForm rooms={rooms} onSubmit={handleCreateBlock} /></div>
 
-      <h3>Existing Room Blocks</h3>
+      <h3 className="subheading">Existing room blocks</h3>
 
       <div className="table-card table-scroll"><table>
         <thead>
@@ -84,7 +87,7 @@ export default function RoomBlockManagementPage() {
               <td>{block.endDate.slice(0, 10)}</td>
               <td>{block.reason}</td>
               <td>
-                <button onClick={() => handleDeleteBlock(block.id)}>
+                <button className="button button-small button-danger" onClick={() => handleDeleteBlock(block.id)}>
                   Unblock
                 </button>
               </td>

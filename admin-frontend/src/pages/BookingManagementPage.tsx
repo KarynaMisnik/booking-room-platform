@@ -98,19 +98,25 @@ export default function BookingManagementPage() {
   }
 
   return (
-    <section className="dashboard-section">
-      <h2>Booking Management</h2>
+    <section className="dashboard-section manager-section">
+      <div className="section-heading">
+        <div><p className="eyebrow">Guest services</p><h2>Booking management</h2><p className="muted-copy">Review arrivals, update reservations and keep guests informed.</p></div>
+        <span className="count-badge">{bookings.length} bookings</span>
+      </div>
 
       {error && <p className="error-message" role="alert">{error}</p>}
 
       {selectedBooking && (
-        <BookingEditForm
+        <div className="manager-form-card">
+          <div className="form-heading"><div><p className="eyebrow">Reservation details</p><h3>Edit booking</h3></div><span className="edit-indicator">Editing #{selectedBooking.id}</span></div>
+          <BookingEditForm
           key={selectedBooking.id}
           booking={selectedBooking}
           rooms={rooms}
           onSubmit={handleUpdateBooking}
           onCancel={() => setSelectedBooking(null)}
-        />
+          />
+        </div>
       )}
 
       <div className="table-card table-scroll"><table>
@@ -138,9 +144,10 @@ export default function BookingManagementPage() {
               <td>{booking.checkOut.slice(0, 10)}</td>
               <td>
                 {booking.status === "Cancelled" ? (
-                  <span>Cancelled</span>
+                  <span className="status-badge status-cancelled">Cancelled</span>
                 ) : (
                   <select
+                    className={`status-select status-${booking.status.toLowerCase()}`}
                     value={booking.status}
                     onChange={(e) =>
                       handleStatusChange(
@@ -155,13 +162,13 @@ export default function BookingManagementPage() {
                 )}
               </td>
               <td>
-                <button
+                <button className="button button-small button-secondary"
                   onClick={() => handleEditBooking(booking)}
                   disabled={booking.status === "Cancelled"}
                 >
                   Edit
                 </button>
-                <button
+                <button className="button button-small button-danger"
                   onClick={() => handleCancelBooking(booking.id)}
                   disabled={booking.status === "Cancelled"}
                 >
