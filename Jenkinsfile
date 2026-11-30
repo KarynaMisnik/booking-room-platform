@@ -31,5 +31,23 @@ pipeline {
         '''
     }
 }
+
+stage('Test Backend') {
+    steps {
+        sh '''
+            HOST_WORKSPACE="$(docker volume inspect jenkins_home --format '{{.Mountpoint}}')/${WORKSPACE#/var/jenkins_home/}"
+
+            docker run --rm \
+                --user "$(id -u):$(id -g)" \
+                -e HOME=/tmp \
+                -e DOTNET_CLI_HOME=/tmp \
+                -e NUGET_PACKAGES=/tmp/nuget \
+                -v "$HOST_WORKSPACE:/app" \
+                -w /app \
+                mcr.microsoft.com/dotnet/sdk:10.0 \
+                dotnet test tests/Backend.Tests/Backend.Tests.csproj
+        '''
+    }
+}
     }
 }
