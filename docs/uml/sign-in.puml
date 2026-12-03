@@ -1,0 +1,36 @@
+@startuml
+title UC-05 / UC-12 - Staff Sign In
+
+actor "Admin / Manager" as Staff
+participant "Admin Frontend" as Frontend
+participant "AuthController" as Controller
+participant "Antiforgery Service" as CSRF
+participant "IConfiguration" as Config
+participant "Cookie Authentication" as Auth
+
+Staff -> Frontend : Open login page
+Frontend -> Controller : GET /api/auth/csrf
+Controller -> CSRF : Generate antiforgery token
+CSRF --> Controller : CSRF token
+Controller --> Frontend : Token and antiforgery cookie
+
+Staff -> Frontend : Enter username and password
+Staff -> Frontend : Submit login form
+Frontend -> Controller : POST /api/auth/login\nCredentials and CSRF token
+
+Controller -> Config : Retrieve configured staff credentials
+Config --> Controller : Admin and Manager credentials
+Controller -> Controller : Validate credentials
+
+alt Valid credentials
+    Controller -> Controller : Create identity and role claims
+    Controller -> Auth : SignInAsync()
+    Auth --> Controller : Authentication cookie
+    Controller --> Frontend : 200 OK + authentication cookie
+    Frontend --> Staff : Display role-specific dashboard
+else Invalid credentials
+    Controller --> Frontend : 401 Unauthorized
+    Frontend --> Staff : Display login error
+end
+
+@enduml

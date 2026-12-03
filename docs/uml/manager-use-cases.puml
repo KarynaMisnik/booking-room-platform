@@ -1,0 +1,24 @@
+@startuml
+left to right direction
+
+actor Manager
+
+rectangle "Hotel Booking Platform" {
+    usecase "Sign in" as UC05
+    usecase "View reservations" as UC06
+    usecase "Update reservation status" as UC07
+    usecase "Manage check-in and check-out" as UC08
+    usecase "Block room" as UC09
+    usecase "Unblock room" as UC10
+    usecase "Sign out" as UC11
+}
+
+Manager --> UC05
+Manager --> UC06
+Manager --> UC07
+Manager --> UC08
+Manager --> UC09
+Manager --> UC10
+Manager --> UC11
+
+@enduml

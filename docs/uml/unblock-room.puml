@@ -1,0 +1,39 @@
+@startuml
+title UC-10 - Unblock Room
+
+actor Manager
+participant "Admin Frontend" as Frontend
+participant "ASP.NET Core Security" as Auth
+participant "Manager Rooms Controller" as Controller
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Manager -> Frontend : Select blocked room
+Frontend -> Auth : Send unblock request\nCookie and CSRF token
+Auth -> Auth : Validate role and CSRF token
+
+alt Access denied
+    Auth --> Frontend : Error response
+    Frontend --> Manager : Display error message
+else Access granted
+    Auth -> Controller : Forward request
+    Controller -> Context : Find room by ID
+    Context -> DB : SELECT room
+    DB --> Context : Query result
+    Context --> Controller : Room or null
+
+    alt Room not found
+        Controller --> Frontend : 404 Not Found
+        Frontend --> Manager : Display error message
+    else Room found
+        Controller -> Controller : Mark room as unblocked
+        Controller -> Context : SaveChangesAsync()
+        Context -> DB : UPDATE room
+        DB --> Context : Success
+        Context --> Controller : Changes saved
+        Controller --> Frontend : Success response
+        Frontend --> Manager : Display updated room status
+    end
+end
+
+@enduml

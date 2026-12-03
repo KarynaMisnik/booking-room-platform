@@ -1,0 +1,31 @@
+@startuml
+title UC-03 - View Reservation
+
+actor Guest
+participant "Guest Frontend" as Frontend
+participant "BookingsController" as Controller
+participant "BookingService" as Service
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Guest -> Frontend : Open private management link
+Frontend -> Frontend : Extract management token from URL
+Frontend -> Controller : Request reservation details with token
+Controller -> Service : Find reservation by token
+Service -> Service : Hash token using SHA-256
+Service -> Context : Find booking by token hash
+Context -> DB : Query booking
+DB --> Context : Query result
+Context --> Service : Booking or null
+
+alt Valid management token
+    Service --> Controller : Reservation details
+    Controller --> Frontend : Reservation data (JSON)
+    Frontend --> Guest : Display reservation details
+else Invalid management token
+    Service --> Controller : Booking not found
+    Controller --> Frontend : Error response
+    Frontend --> Guest : Display error message
+end
+
+@enduml

@@ -1,0 +1,47 @@
+@startuml
+title UC-15 - Edit Room
+
+actor Admin
+participant "Admin Frontend" as Frontend
+participant "ASP.NET Core Security" as Auth
+participant "AdminRoomsController" as Controller
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Admin -> Frontend : Select room to edit
+Admin -> Frontend : Modify room details and save
+Frontend -> Auth : PUT /api/admin/rooms/{id}\nRoom data, cookie and CSRF token
+Auth -> Auth : Validate role and CSRF token
+
+alt Access denied
+    Auth --> Frontend : Error response
+    Frontend --> Admin : Display error message
+else Access granted
+    Auth -> Controller : Forward request
+    Controller -> Context : Find room by ID
+    Context -> DB : SELECT room
+    DB --> Context : Query result
+    Context --> Controller : Room or null
+
+    alt Room not found
+        Controller --> Frontend : 404 Not Found
+        Frontend --> Admin : Display error message
+    else Room found
+        Controller -> Controller : Validate room data
+
+        alt Invalid room data
+            Controller --> Frontend : Validation error
+            Frontend --> Admin : Display error message
+        else Valid room data
+            Controller -> Controller : Update room properties
+            Controller -> Context : SaveChangesAsync()
+            Context -> DB : UPDATE room
+            DB --> Context : Success
+            Context --> Controller : Changes saved
+            Controller --> Frontend : Success response
+            Frontend --> Admin : Display updated rooms table
+        end
+    end
+end
+
+@enduml

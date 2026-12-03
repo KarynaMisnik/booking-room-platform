@@ -1,0 +1,19 @@
+@startuml
+title UC-01 - Browse Rooms
+
+actor Guest
+participant "Guest Frontend" as Frontend
+participant "RoomsController" as Controller
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Guest -> Frontend : Open rooms page
+Frontend -> Controller : GET /api/rooms
+Controller -> Context : Rooms.ToListAsync()
+Context -> DB : SELECT rooms
+DB --> Context : Room records
+Context --> Controller : List of rooms
+Controller --> Frontend : 200 OK (JSON)
+Frontend --> Guest : Display hotel rooms
+
+@enduml

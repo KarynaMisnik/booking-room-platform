@@ -1,0 +1,38 @@
+@startuml
+title UC-14 - Add Room
+
+actor Admin
+participant "Admin Frontend" as Frontend
+participant "ASP.NET Core Security" as Auth
+participant "AdminRoomsController" as Controller
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Admin -> Frontend : Enter room name, price and capacity
+Admin -> Frontend : Submit room form
+Frontend -> Auth : POST /api/admin/rooms\nRoom data, cookie and CSRF token
+Auth -> Auth : Validate role and CSRF token
+
+alt Access denied
+    Auth --> Frontend : Error response
+    Frontend --> Admin : Display error message
+else Access granted
+    Auth -> Controller : Forward request
+    Controller -> Controller : Validate room data
+
+    alt Invalid room data
+        Controller --> Frontend : Error response
+        Frontend --> Admin : Display validation error
+    else Valid room data
+        Controller -> Controller : Create Room entity
+        Controller -> Context : Add room
+        Controller -> Context : SaveChangesAsync()
+        Context -> DB : INSERT room
+        DB --> Context : Success
+        Context --> Controller : Saved room
+        Controller --> Frontend : Success response
+        Frontend --> Admin : Display updated rooms table
+    end
+end
+
+@enduml
