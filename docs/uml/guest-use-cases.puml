@@ -1,0 +1,18 @@
+@startuml
+left to right direction
+
+actor Guest
+
+rectangle "Hotel Booking Platform" {
+    usecase "Browse rooms" as UC01
+    usecase "Create reservation" as UC02
+    usecase "View reservation" as UC03
+    usecase "Cancel reservation" as UC04
+}
+
+Guest --> UC01
+Guest --> UC02
+Guest --> UC03
+Guest --> UC04
+
+@enduml
