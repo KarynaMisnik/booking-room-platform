@@ -3,7 +3,7 @@ pipeline {
     agent any // Runs the pipeline on an available Jenkins executor
 
     triggers {
-        pollSCM('H/5 * * * *') // Checks the Git repository for changes approximately every five minutes
+        pollSCM('H/2 * * * *') // Checks the Git repository for changes approximately every five minutes
     }
 
 // Defines the individual phases of the pipeline
