@@ -1,0 +1,26 @@
+@startuml
+title UC-11 / UC-17 - Staff Sign Out
+
+actor "Admin / Manager" as Staff
+participant "Admin Frontend" as Frontend
+participant "ASP.NET Core Antiforgery" as CSRF
+participant "AuthController" as Controller
+participant "Cookie Authentication" as Auth
+
+Staff -> Frontend : Click Sign Out
+Frontend -> CSRF : POST /api/auth/logout\nCookie and CSRF token
+CSRF -> CSRF : Validate CSRF token
+
+alt Invalid CSRF token
+    CSRF --> Frontend : 400 Bad Request
+    Frontend --> Staff : Display error message
+else Valid CSRF token
+    CSRF -> Controller : Forward request
+    Controller -> Auth : SignOutAsync()
+    Auth --> Controller : Authentication cookie removal
+    Controller --> Frontend : 200 OK + expired cookie
+    Frontend -> Frontend : Clear authentication state
+    Frontend --> Staff : Display login page
+end
+
+@enduml

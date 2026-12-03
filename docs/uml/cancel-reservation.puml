@@ -1,0 +1,42 @@
+@startuml
+title UC-04 - Cancel Reservation
+
+actor Guest
+participant "Guest Frontend" as Frontend
+participant "BookingsController" as Controller
+participant "BookingService" as Service
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Guest -> Frontend : Click Cancel Booking
+Frontend -> Guest : Request confirmation
+Guest -> Frontend : Confirm cancellation
+
+Frontend -> Controller : POST /api/bookings/cancel
+Controller -> Service : Cancel reservation using token
+Service -> Service : Hash token using SHA-256
+Service -> Context : Find booking by token hash
+Context -> DB : Query booking
+DB --> Context : Query result
+Context --> Service : Booking or null
+
+alt Invalid management token
+    Service --> Controller : Booking not found
+    Controller --> Frontend : Error response
+    Frontend --> Guest : Display error message
+else Booking already cancelled
+    Service --> Controller : Already cancelled
+    Controller --> Frontend : Already cancelled response
+    Frontend --> Guest : Display message
+else Valid reservation
+    Service -> Service : Set status to Cancelled
+    Service -> Context : SaveChangesAsync()
+    Context -> DB : UPDATE booking status
+    DB --> Context : Success
+    Context --> Service : Changes saved
+    Service --> Controller : Cancellation successful
+    Controller --> Frontend : Success response
+    Frontend --> Guest : Display cancellation confirmation
+end
+
+@enduml

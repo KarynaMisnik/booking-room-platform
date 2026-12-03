@@ -19,6 +19,8 @@ The project uses a React frontend, an ASP.NET Core REST API, and a PostgreSQL da
   - [Authentication and Access Control](#authentication-and-access-control)
 - [Use Cases](#use-cases)
   - [1. Guest](#guest)
+  - [2. Manager](#manager)
+  - [3. Admin](#admin)
 - [Technology Stack](#technology-stack)
   - [Frontend](#frontend)
   - [Backend](#backend)
@@ -26,6 +28,10 @@ The project uses a React frontend, an ASP.NET Core REST API, and a PostgreSQL da
   - [DevOps & Development Tools](#devops--development-tools)
 - [Application Architecture](#application-architecture)
 - [Project Structure](#project-structure)
+- [Implementation](#implementation)
+  - [Persistence](#persistence)
+  - [Transaction Management](#transaction-management)
+  - [Authentication and Authorization](#authentication-and-authorization)
 - [Repository and Version Control](#repository-and-version-control)
   - [Repository Setup](#repository-setup)
   - [Branch Protection](#branch-protection)
@@ -186,6 +192,41 @@ This design was chosen to simplify the guest booking experience while maintainin
 | UC-03 | View reservation   | Access reservation details using a private management link.       |
 | UC-04 | Cancel reservation | Cancel an existing reservation using the private management link. |
 
+### 2. Manager
+
+![Manager Use Case Diagram](docs/uml/manager-use-cases.png)
+
+**Actor description:** A manager is an authenticated hotel staff member responsible for managing guest reservations and room availability.
+
+| ID    | Use case                      | Description                                                  |
+| ----- | ----------------------------- | ------------------------------------------------------------ |
+| UC-05 | Sign in                       | Authenticate using manager credentials.                      |
+| UC-06 | View reservations             | View existing reservations and guest details.                |
+| UC-07 | Update reservation status     | Change the status of an existing reservation.                |
+| UC-08 | Manage check-in and check-out | Manage guest arrivals and departures.                        |
+| UC-09 | Block room                    | Make a room unavailable for reservations due to maintenance. |
+| UC-10 | Unblock room                  | Make a previously blocked room available again.              |
+| UC-11 | Sign out                      | Terminate the authenticated session.                         |
+
+> Precondition: The manager must be authenticated to access management functionality.
+
+### 3. Admin
+
+![Admin Use Case Diagram](docs/uml/admin-use-cases.png)
+
+**Actor description:** An administrator is an authenticated hotel staff member responsible for managing hotel rooms and their details.
+
+| ID    | Use case    | Description                                        |
+| ----- | ----------- | -------------------------------------------------- |
+| UC-12 | Sign in     | Authenticate using administrator credentials.      |
+| UC-13 | View rooms  | View existing rooms and their details.             |
+| UC-14 | Add room    | Create a new room with a name, price and capacity. |
+| UC-15 | Edit room   | Update existing room details.                      |
+| UC-16 | Delete room | Remove a room, subject to database constraints.    |
+| UC-17 | Sign out    | Terminate the authenticated session.               |
+
+> Precondition: The administrator must be authenticated to access room management functionality.
+
 ## Technology Stack
 
 ### Frontend
@@ -230,11 +271,31 @@ This design was chosen to simplify the guest booking experience while maintainin
 
 ## Application Architecture
 
-The application consists of three services:
+The Hotel Booking Platform follows a multi-layer architecture that separates the presentation, application and data layers. This separation improves maintainability, testability and scalability.
 
-1. **Frontend:** A React application that provides the user interface and communicates with the backend through HTTP requests.
-2. **Backend:** An ASP.NET Core REST API that handles application logic and database operations.
-3. **Database:** PostgreSQL stores application data, including hotel rooms and bookings.
+#### Presentation Layer
+
+Consists of two React and TypeScript applications:
+
+- **Guest Frontend:** Provides room browsing, reservation creation and booking management.
+- **Admin Frontend:** Provides role-based dashboards for administrators and managers.
+
+Both applications communicate with the backend through a REST API using HTTP requests.
+
+#### Application Layer
+
+Implemented using ASP.NET Core Web API and C#. This layer contains:
+
+- Controllers that expose REST API endpoints.
+- Services that implement business logic.
+- Models and DTOs that represent application data.
+- Authentication, authorization and input validation.
+
+#### Data Layer
+
+Uses Entity Framework Core and PostgreSQL 18 for persistent data storage. The application accesses the database through `AppDbContext`, which manages database operations and entity relationships.
+
+Each frontend, the backend and the database run in separate Docker containers managed by Docker Compose.
 
 Docker Compose manages the services and provides an internal network for communication between the backend and database.
 
@@ -253,6 +314,85 @@ booking-room-platform/
 ├── Jenkinsfile          # Jenkins pipeline definition
 └── README.md            # Project overview and user manual
 ```
+
+## Implementation
+
+### Persistence
+
+#### Technology
+
+The application uses PostgreSQL 18 as a relational database management system and Entity Framework Core (EF Core) as an Object-Relational Mapping (ORM) framework.
+
+#### Configuration
+
+PostgreSQL runs in a dedicated Docker container managed by Docker Compose. A named Docker volume provides persistent storage, ensuring that database data is preserved when containers are restarted or recreated.
+
+The backend connects to PostgreSQL through a connection string configured using environment variables. Database credentials are stored in a local `.env` file and excluded from version control.
+
+#### Object-Relational Mapping (O/R Mapping)
+
+Entity Framework Core maps C# entity classes to relational database tables using the Code First approach.
+
+The main entities are:
+
+- `Room` — represents hotel rooms and their properties.
+- `Booking` — represents guest reservations and their associated information.
+
+A one-to-many relationship exists between Room and Booking: one room can have multiple bookings, while each booking belongs to one room.
+
+The `AppDbContext` class manages entity mappings, database access and change tracking. EF Core migrations are used to create and update the database schema.
+
+### Transaction Management
+
+#### Transaction Boundaries
+
+Transaction management is handled by Entity Framework Core. Database modifications are committed through the `SaveChangesAsync()` method, which automatically uses a transaction when required.
+
+If a database operation within this transaction fails, the changes are rolled back to maintain data consistency.
+
+#### Concurrency and Locking
+
+PostgreSQL provides built-in concurrency control through Multi-Version Concurrency Control (MVCC) and automatic database locking.
+
+At the application level, the booking service checks room availability, overlapping reservations and maintenance status before creating a reservation.
+
+#### Limitations
+
+Explicit transaction boundaries and application-level locking are not implemented. Concurrent reservation requests may therefore require additional concurrency protection in a production environment.
+
+### Authentication and Authorization
+
+#### Authentication
+
+The application uses cookie-based authentication for administrators and managers. Staff credentials are configured through environment variables in the local `.env` file.
+
+After successful authentication, the backend creates an authentication cookie containing the user's identity and assigned role.
+
+Guests are not required to register or authenticate through a traditional account.
+
+#### Authorization
+
+Role-based authorization is implemented using ASP.NET Core authorization attributes.
+
+- **Admin:** Authorized to create, view, update and delete rooms.
+- **Manager:** Authorized to manage reservations and room availability.
+- **Guest:** Can access public functionality and manage individual reservations using private management links.
+
+Access restrictions are enforced on the backend, independently of the frontend interface.
+
+#### Guest Booking Security
+
+Each reservation receives a randomly generated management token. The token is hashed using SHA-256 before being stored in the database.
+
+The original token is provided to the guest through a private management link. When the guest accesses or cancels a reservation, the backend validates the provided token.
+
+#### CSRF Protection
+
+Cross-Site Request Forgery (CSRF) protection is implemented for protected staff operations using ASP.NET Core antiforgery tokens.
+
+#### Limitations
+
+Staff accounts use predefined credentials rather than a database-backed user management system. A production implementation would require more comprehensive account management, secure password hashing and credential management.
 
 ## Repository and Version Control
 

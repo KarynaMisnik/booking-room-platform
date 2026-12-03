@@ -1,0 +1,28 @@
+@startuml
+title UC-06 - View Reservations
+
+actor Manager
+participant "Admin Frontend" as Frontend
+participant "ASP.NET Core Authorization" as Auth
+participant "Manager Bookings Controller" as Controller
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Manager -> Frontend : Open reservations dashboard
+Frontend -> Auth : Request reservations with authentication cookie
+Auth -> Auth : Validate identity and Manager role
+
+alt Authorized
+    Auth -> Controller : Forward request
+    Controller -> Context : Retrieve reservations
+    Context -> DB : SELECT bookings
+    DB --> Context : Booking records
+    Context --> Controller : List of reservations
+    Controller --> Frontend : 200 OK (JSON)
+    Frontend --> Manager : Display reservations table
+else Unauthorized or forbidden
+    Auth --> Frontend : 401 or 403
+    Frontend --> Manager : Display access error
+end
+
+@enduml

@@ -1,0 +1,28 @@
+@startuml
+title UC-13 - View Rooms (Admin)
+
+actor Admin
+participant "Admin Frontend" as Frontend
+participant "ASP.NET Core Authorization" as Auth
+participant "AdminRoomsController" as Controller
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Admin -> Frontend : Open room management dashboard
+Frontend -> Auth : GET /api/admin/rooms\nAuthentication cookie
+Auth -> Auth : Validate identity and Admin role
+
+alt Authorized
+    Auth -> Controller : Forward request
+    Controller -> Context : Retrieve rooms
+    Context -> DB : SELECT rooms
+    DB --> Context : Room records
+    Context --> Controller : List of rooms
+    Controller --> Frontend : 200 OK (JSON)
+    Frontend --> Admin : Display room management table
+else Unauthorized or forbidden
+    Auth --> Frontend : 401 or 403
+    Frontend --> Admin : Display access error
+end
+
+@enduml

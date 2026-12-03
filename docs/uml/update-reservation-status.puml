@@ -1,0 +1,39 @@
+@startuml
+title UC-07 - Update Reservation Status
+
+actor Manager
+participant "Admin Frontend" as Frontend
+participant "ASP.NET Core Security" as Auth
+participant "Manager Bookings Controller" as Controller
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Manager -> Frontend : Select new reservation status
+Frontend -> Auth : Send update request\nCookie and CSRF token
+Auth -> Auth : Validate role and CSRF token
+
+alt Access denied
+    Auth --> Frontend : Error response
+    Frontend --> Manager : Display error message
+else Access granted
+    Auth -> Controller : Forward request
+    Controller -> Context : Find reservation by ID
+    Context -> DB : SELECT booking
+    DB --> Context : Query result
+    Context --> Controller : Booking or null
+
+    alt Reservation not found
+        Controller --> Frontend : 404 Not Found
+        Frontend --> Manager : Display error message
+    else Reservation found
+        Controller -> Controller : Validate and update status
+        Controller -> Context : SaveChangesAsync()
+        Context -> DB : UPDATE booking status
+        DB --> Context : Success
+        Context --> Controller : Changes saved
+        Controller --> Frontend : Success response
+        Frontend --> Manager : Display updated reservation
+    end
+end
+
+@enduml

@@ -1,0 +1,45 @@
+@startuml
+title UC-02 - Create Reservation
+
+actor Guest
+participant "Guest Frontend" as Frontend
+participant "BookingsController" as Controller
+participant "BookingService" as Service
+participant "AppDbContext" as Context
+database "PostgreSQL" as DB
+
+Guest -> Frontend : Enter guest details and reservation dates
+Guest -> Frontend : Submit reservation
+Frontend -> Controller : POST /api/bookings
+Controller -> Service : Create reservation
+Service -> Service : Validate reservation data
+
+alt Invalid reservation data
+    Service --> Controller : Validation error
+    Controller --> Frontend : Error response
+    Frontend --> Guest : Display error message
+else Valid reservation data
+    Service -> Context : Check room and availability
+    Context -> DB : Query room and reservations
+    DB --> Context : Query results
+    Context --> Service : Availability information
+
+    alt Room unavailable
+        Service --> Controller : Availability error
+        Controller --> Frontend : Error response
+        Frontend --> Guest : Display error message
+    else Room available
+        Service -> Service : Generate management token
+        Service -> Service : Hash token using SHA-256
+        Service -> Context : Add booking
+        Service -> Context : SaveChangesAsync()
+        Context -> DB : INSERT booking
+        DB --> Context : Success
+        Context --> Service : Saved booking
+        Service --> Controller : Booking and management token
+        Controller --> Frontend : Booking confirmation and private link
+        Frontend --> Guest : Display confirmation and link
+    end
+end
+
+@enduml
