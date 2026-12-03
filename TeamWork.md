@@ -17,10 +17,10 @@ The application supports three main user roles. A **Guest** can browse rooms, vi
 ### Users / roles in the application
 
 | Application Role | Main Permissions                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------- | --- |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
 | **Guest**        | Browse rooms, view room details and prices, create, view and cancel reservations                   |
 | **Manager**      | View reservations, update booking statuses, manage check-in and check-out, block and unblock rooms |
-| **Admin**        | View, add, edit and delete hotel rooms                                                             |     |
+| **Admin**        | View, add, edit and delete hotel rooms                                                             |
 
 # 2. Define the Overall Application Requirements
 
@@ -73,14 +73,14 @@ The application supports three main user roles. A **Guest** can browse rooms, vi
 **Reliability and availability**<br>
 
 | ID  | Requirement                                                                                                                   |
-| --- | ----------------------------------------------------------------------------------------------------------------------------- | --- |
+| --- | ----------------------------------------------------------------------------------------------------------------------------- |
 | RR1 | Room and reservation data shall persist across application and container restarts.                                            |
 | RR2 | Failed database transactions shall not leave inconsistent room or reservation data.                                           |
 | RR3 | The system shall use database health checks to verify database readiness before starting dependent services.                  |
 | RR4 | The application shall validate reservation data and room availability before creating reservations.                           |
 | RR5 | The application shall preserve cancelled reservations to maintain booking history.                                            |
 | RR6 | Automated tests and build pipelines shall verify application functionality and build integrity before changes are integrated. |
-| RR7 | The application shall support reproducible service startup and recovery using Docker Compose.                                 |     |
+| RR7 | The application shall support reproducible service startup and recovery using Docker Compose.                                 |
 
 **Security**<br>
 
@@ -99,7 +99,7 @@ The application supports three main user roles. A **Guest** can browse rooms, vi
 **Maintainability**<br>
 
 | ID  | Requirement                                                                                                         |
-| --- | ------------------------------------------------------------------------------------------------------------------- | --- |
+| --- | ------------------------------------------------------------------------------------------------------------------- |
 | MR1 | The application shall use a modular, layered architecture so individual components can be maintained independently. |
 | MR2 | The backend shall include automated unit tests for important business logic.                                        |
 | MR3 | The project shall use Git, feature branches and pull requests for version control and collaboration.                |
@@ -108,31 +108,31 @@ The application supports three main user roles. A **Guest** can browse rooms, vi
 | MR6 | The system shall provide application and container logs to support troubleshooting.                                 |
 | MR7 | Database schema changes shall be managed through EF Core migrations.                                                |
 | MR8 | The project shall provide documentation for application setup, configuration and maintenance.                       |
-| MR9 | The application shall use Docker and Docker Compose to ensure reproducible development and deployment environments. |     |
+| MR9 | The application shall use Docker and Docker Compose to ensure reproducible development and deployment environments. |
 
 **Compatibility and integration**<br>
 
 | ID  | Requirement                                                                                                        |
-| --- | ------------------------------------------------------------------------------------------------------------------ | --- |
+| --- | ------------------------------------------------------------------------------------------------------------------ |
 | CR1 | The application shall provide a REST API for communication between the guest frontend, staff frontend and backend. |
 | CR2 | The application shall use PostgreSQL as a relational database for storing room and reservation data.               |
 | CR3 | The application shall be accessible through modern web browsers.                                                   |
 | CR4 | The application shall support containerization using Docker.                                                       |
 | CR5 | The application shall support multi-container deployment using Docker Compose.                                     |
 | CR6 | The application shall integrate with GitHub Actions and Jenkins for automated build and testing processes.         |
-| CR7 | The application shall support Docker image distribution through Docker Hub.                                        |     |
+| CR7 | The application shall support Docker image distribution through Docker Hub.                                        |
 
 **Constraints**<br>
 
 | ID  | Constraint                                                                                                                |
-| --- | ------------------------------------------------------------------------------------------------------------------------- | --- |
+| --- | ------------------------------------------------------------------------------------------------------------------------- |
 | C1  | The application shall consider applicable data protection requirements, including GDPR, when handling guest information.  |
 | C2  | The application shall use the selected technology stack: React, TypeScript, ASP.NET Core, EF Core, PostgreSQL and Docker. |
 | C3  | The project shall use Git for version control, with GitHub as the primary repository and GitLab as a mirror.              |
 | C4  | The project shall use GitHub Actions and Jenkins for automated build and testing processes.                               |
 | C5  | The application shall support local deployment using Docker Compose.                                                      |
 | C6  | Sensitive configuration values and credentials shall not be committed to version control.                                 |
-| C7  | The project shall be developed within the available course time and resources.                                            |     |
+| C7  | The project shall be developed within the available course time and resources.                                            |
 
 # 3. Partition the application into logical subsystems
 
